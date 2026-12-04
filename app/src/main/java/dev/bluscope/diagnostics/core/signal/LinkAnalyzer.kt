@@ -33,7 +33,22 @@ class LinkAnalyzer(
         val findings: List<DiagnosticFinding>,
         val filteredRssi: Double?,
         val distanceBandMeters: ClosedFloatingPointRange<Double>?,
-    )
+    ) {
+        /**
+         * The shareable artefact: a peer-scoped report with a generation timestamp.
+         * Built here rather than in the UI so the export and the screen can never
+         * disagree about what was found.
+         */
+        fun toReport(
+            peerKey: dev.bluscope.diagnostics.core.model.PeerKey?,
+            generatedAtMillis: Long = System.currentTimeMillis(),
+        ) = dev.bluscope.diagnostics.core.model.DiagnosticReport(
+            peerKey = peerKey,
+            generatedAtMillis = generatedAtMillis,
+            findings = findings,
+            metrics = metrics,
+        )
+    }
 
     /**
      * @param scanDutyCycle fraction of wall time the scanner was listening (0..1).

@@ -307,6 +307,8 @@ class AndroidBluetoothRadio @Inject constructor(
         }
     }.flowOn(ioDispatcher)
 
+    override fun scanProgress(mode: ScanMode): ScanProgress = ScanProgress().observe(mode)
+
     override fun description(): RadioDescription {
         val a = adapter ?: return RadioDescription.UNKNOWN
         val enabled = a.isEnabled

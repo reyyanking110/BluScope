@@ -44,6 +44,14 @@ class PeerDetailViewModel @Inject constructor(
     private val _state = MutableStateFlow(PeerDetailUiState())
     val state: StateFlow<PeerDetailUiState> = _state.asStateFlow()
 
+    /** The last rendered report, kept so sharing cannot re-derive a different verdict. */
+    private var lastReport: dev.bluscope.diagnostics.core.model.DiagnosticReport? = null
+
+    /** Plain-text report for the system share sheet; null until analysis has run. */
+    fun buildShareText(): String? = lastReport?.let {
+        dev.bluscope.diagnostics.core.model.ReportFormatter.format(it, _state.value.displayName)
+    }
+
     init {
         load()
         // Re-analyze on a cadence so the detail screen tracks the live session.
@@ -79,6 +87,7 @@ class PeerDetailViewModel @Inject constructor(
                 val analysis = analyzer.analyze(observation)
                 Triple(peer, analysis, samples)
             }.onSuccess { (peer, analysis, samples) ->
+                lastReport = analysis.toReport(peer.key, System.currentTimeMillis())
                 _state.update {
                     it.copy(
                         loading = false,

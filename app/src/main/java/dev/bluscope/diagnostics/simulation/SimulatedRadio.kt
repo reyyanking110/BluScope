@@ -12,6 +12,7 @@ import dev.bluscope.diagnostics.bluetooth.RadioDescription
 import dev.bluscope.diagnostics.bluetooth.RadioState
 import dev.bluscope.diagnostics.bluetooth.ScanMode
 import dev.bluscope.diagnostics.bluetooth.ScanObservation
+import dev.bluscope.diagnostics.bluetooth.ScanProgress
 import dev.bluscope.diagnostics.bluetooth.expectedDutyCycle
 import dev.bluscope.diagnostics.core.model.PeerKey
 import dev.bluscope.diagnostics.core.model.Transport
@@ -95,7 +96,7 @@ class SimulatedRadio(
     }
 
     /** The simulation is honest about its duty cycle, same as the real radio. */
-    fun dutyCycleFor(mode: ScanMode): Double = mode.expectedDutyCycle()
+    override fun scanProgress(mode: ScanMode): ScanProgress = ScanProgress().observe(mode)
 
     override fun connect(key: PeerKey, transport: Transport): Flow<ConnectionEvent> = flow {
         val now = System.currentTimeMillis()

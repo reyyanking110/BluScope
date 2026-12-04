@@ -187,4 +187,29 @@ class LinkAnalyzerTest {
             .map { it.severity.rank }
         assertEquals(severities.sortedDescending(), severities)
     }
+
+    @Test
+    fun `analysis can be turned into a shareable report`() {
+        val input = observation(List(20) { -95 })
+        val analysis = analyzer.analyze(input)
+        val report = analysis.toReport(peerKey = input.key, generatedAtMillis = 1234L)
+
+        assertEquals(input.key, report.peerKey)
+        assertEquals(1234L, report.generatedAtMillis)
+        assertEquals(analysis.metrics, report.metrics)
+        assertEquals(analysis.findings.size, report.findings.size)
+
+        // The aggregate verdict must agree with the individual findings.
+        assertEquals(Severity.CRITICAL, report.worstSeverity)
+        assertTrue(!report.isHealthy)
+        // And the ordered view puts the worst first.
+        assertEquals(Severity.CRITICAL, report.sorted.first().severity)
+    }
+
+    @Test
+    fun `healthy analysis reports healthy`() {
+        val input = observation(List(30) { -55 })
+        val report = analyzer.analyze(input).toReport(input.key)
+        assertTrue("findings were ${report.findings.map { it.id }}", report.isHealthy)
+    }
 }

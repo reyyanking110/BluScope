@@ -58,6 +58,7 @@ CORE_MAIN=(
 CORE_TESTS=(
     "$ROOT/app/src/test/java/dev/bluscope/diagnostics/core/signal/"*.kt
     "$ROOT/app/src/test/java/dev/bluscope/diagnostics/simulation/"*.kt
+    "$ROOT/app/src/test/java/dev/bluscope/diagnostics/core/model/"*.kt
 )
 
 SHIM=(
@@ -86,6 +87,7 @@ TEST_CLASSES=(
     dev.bluscope.diagnostics.core.signal.InterferenceAnalyzerTest
     dev.bluscope.diagnostics.core.signal.LinkAnalyzerTest
     dev.bluscope.diagnostics.simulation.SimulatedRadioTest
+    dev.bluscope.diagnostics.core.model.ReportFormatterTest
 )
 
 RUNTIME_CP="$STDLIB$EXTRA_CP:$OUT/engine:$OUT/tests"

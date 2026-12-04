@@ -34,6 +34,13 @@ interface BluetoothRadio {
 
     /** Human-readable radio summary for the diagnostics dashboard. */
     fun description(): RadioDescription
+
+    /**
+     * The scan profile's expected telemetry for [mode]. Exposed on the interface so the
+     * coordinator derives the duty cycle from the radio it is actually driving rather
+     * than assuming one.
+     */
+    fun scanProgress(mode: ScanMode): ScanProgress
 }
 
 /**

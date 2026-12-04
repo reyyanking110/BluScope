@@ -3,7 +3,6 @@ package dev.bluscope.diagnostics.data
 import dev.bluscope.diagnostics.bluetooth.BluetoothRadio
 import dev.bluscope.diagnostics.bluetooth.ScanMode
 import dev.bluscope.diagnostics.bluetooth.ScanObservation
-import dev.bluscope.diagnostics.bluetooth.expectedDutyCycle
 import dev.bluscope.diagnostics.core.model.PeerKey
 import dev.bluscope.diagnostics.di.ApplicationScope
 import dev.bluscope.diagnostics.simulation.SimulatedRadio
@@ -77,9 +76,9 @@ class ScanCoordinator @Inject constructor(
 
             val simulation = settings.simulationMode.first()
             val activeRadio: BluetoothRadio = if (simulation) simulationRadio else radio
-            // Both radios honour the profile's listen window, so the duty cycle is a
-            // property of the scan mode, not of which radio is driving it.
-            dutyCycle = mode.expectedDutyCycle()
+            // Ask the radio that is actually driving the scan what its listen window is,
+            // rather than assuming every transport honours the profile identically.
+            dutyCycle = activeRadio.scanProgress(mode).dutyCycle
 
             try {
                 activeRadio.scan(mode).collect { observation ->

@@ -1,5 +1,6 @@
 package dev.bluscope.diagnostics.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +51,17 @@ fun PeerDetailScreen(
     viewModel: PeerDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val shareReport: () -> Unit = {
+        viewModel.buildShareText()?.let { text ->
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "BlueScope report")
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(Intent.createChooser(intent, "Share diagnostic report"))
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -77,8 +91,10 @@ fun PeerDetailScreen(
                         StatusPill(
                             text = state.worstSeverity.label,
                             color = BluScopeColors.forSeverity(state.worstSeverity),
-                            modifier = Modifier.padding(end = 12.dp),
                         )
+                        IconButton(onClick = shareReport, enabled = !state.loading) {
+                            Icon(Icons.Default.Share, contentDescription = "Share report")
+                        }
                     }
                 },
             )
