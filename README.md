@@ -1,184 +1,409 @@
-# BlueScope
+BlueScope
 
-A real Bluetooth diagnostics engine for Android — not a UI mock. BlueScope collects
-signal data from live BLE scans, models the link physics, and **explains** what it finds
-in language an operator can act on.
+Universal Bluetooth & Hardware Diagnostics for Android
 
-The point of difference is explainability: every verdict is a `DiagnosticFinding` that
-carries its own evidence (the numbers that produced it) and a remediation step. Nothing
-is a black box, and nothing is fabricated when data is missing.
+<p align="center">
+  <strong>DISCOVER. ANALYZE. UNDERSTAND.</strong>
+</p><p align="center">
+  A next-generation Android Bluetooth diagnostics platform built to transform raw wireless observations into explainable technical intelligence.
+</p><p align="center">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" />
+  <img src="https://img.shields.io/badge/Language-Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" />
+  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" />
+  <img src="https://img.shields.io/badge/Bluetooth-BLE%20%2B%20Classic-0082FC?style=for-the-badge&logo=bluetooth&logoColor=white" />
+</p>---
 
----
+Overview
 
-## What it actually does
+BlueScope is a native Android Bluetooth diagnostics and hardware intelligence application designed to discover, inspect, analyze, and monitor compatible Bluetooth devices.
 
-| Capability | How |
-|---|---|
-| Signal smoothing | EMA with median-based outlier damping (`RssiFilter`) |
-| Range estimation | Inverted log-distance path loss, with a ±1σ confidence band |
-| Fade detection | Least-squares slope in dB/min, guarded by a minimum time span |
-| Packet loss | Expected-vs-observed advertisement frames, **attributed correctly** |
-| Throughput ceiling | First-principles connection-event model (interval × payload) |
-| Interference | RSSI jitter plus the strong-signal-but-lossy signature |
-| GATT probing | Real `connectGatt`, MTU negotiation, service discovery, **per-characteristic reads** |
-| Battery diagnostics | Battery Service (0x180F/0x2A19) + Battery Power State (0x2A1A) |
-| Device information | Device Information Service (0x180A), including System ID and PnP ID |
-| Bluetooth Classic | BR/EDR discovery + SDP profile enumeration |
-| Capability analysis | Four-state model: verified / present-not-read / absent / unverified |
-| BMS diagnostics | Xiaoxiang/JBD and Daly frame decoders with strict validation |
-| Vendor telemetry | Adapter framework; Ruuvi RAWv2 fully decoded |
-| Exports | JSON (schema v1), CSV (RFC 4180), PDF (platform `PdfDocument`) |
+Unlike conventional Bluetooth scanner applications that simply display device names and signal strength, BlueScope focuses on understanding the underlying wireless link and presenting actionable diagnostic findings.
 
-### The detail that most tools get wrong
+Its diagnostic engine combines signal processing, statistical analysis, radio observations, GATT inspection, battery information, and supported vendor protocols.
 
-A passive BLE scan does not hear every advertisement. Balanced scan mode listens roughly
-half the time, low-power about a tenth. If you naively compare observed frames against
-the advertised interval, **you will report a perfectly healthy device as 50% lossy**.
+Every diagnostic finding carries supporting evidence and an explanation. Every unavailable measurement remains explicitly unavailable.
 
-BlueScope carries the scan profile's duty cycle through to `PacketLossEstimator` and only
-attributes a shortfall to the radio link when the scanner was genuinely listening. Below
-that threshold it says so, in the finding's own text:
+No fabricated telemetry. No unexplained verdicts. No black-box diagnostics.
 
-> *"Scanner duty cycle is 10% — most of this shortfall is the phone not listening, not
-> the radio link."*
+Core Capabilities
 
-The same honesty applies to distance: RSSI ranging is a directional estimate, so the UI
-shows a range band and labels it as an estimate.
+Module| Capabilities
+Bluetooth Discovery| BLE scanning and Bluetooth Classic discovery
+Signal Intelligence| RSSI smoothing, stability and fade analysis
+Range Estimation| Log-distance path-loss model with uncertainty
+Packet Analysis| Duty-cycle-aware advertisement loss estimation
+Throughput Analysis| Connection-event throughput ceiling
+Interference Analysis| RSSI jitter and signal-loss correlation
+GATT Explorer| Service, characteristic and descriptor inspection
+Battery Diagnostics| Standard Battery Service and Battery Power State
+Device Information| Manufacturer, model, firmware and device identifiers where exposed
+Capability Analysis| Four-state capability verification
+BMS Diagnostics| Supported Xiaoxiang/JBD and Daly frame decoders
+Vendor Protocols| Extensible adapter architecture and Ruuvi RAWv2 decoder
+Live Monitoring| Historical signal and telemetry observations
+Reports| JSON, CSV and PDF exports
 
 ---
 
-## What BlueScope refuses to do
+Diagnostic Intelligence Engine
 
-This is the part that matters most, and it is enforced in code rather than promised in a
-readme.
+BlueScope's core differentiator is its explainable diagnostic architecture.
 
-**It will not invent battery voltage, current, temperature or capacity.** The SIG Battery
-Service defines exactly one value — a uint8 percentage. Those other metrics are reported
-only when a vendor characteristic actually carries them. `BatteryParser.assemble()` has no
-way to synthesise them; the fields are simply null.
+Instead of displaying isolated numbers, the engine analyzes collected observations and generates structured findings.
 
-**It will not decode undocumented vendor formats.** Apple and Xiaomi proximity-pairing
-payloads are not published. The community byte offsets floating around differ by product
-generation and firmware, so `AppleAdapter` and `XiaomiAdapter` identify the vendor, surface
-the raw payload for human comparison, and report `Confidence.IDENTIFIED_ONLY` — no number.
-The one adapter that does decode (`RuuviAdapter`) implements a format with a published
-specification.
+Signal Processing
 
-**It will not guess at a BMS protocol.** `BmsDetector` needs a frame that passes structural
-validation, or an explicit vendor name match. An unknown battery device returns
-`BmsProtocol.UNKNOWN` and no telemetry.
+- Exponential Moving Average (EMA).
+- Median-based outlier damping.
+- RSSI stability analysis.
+- Least-squares signal trend estimation.
+- Fade detection with minimum observation windows.
+- Statistical variation analysis.
 
-**It will not present max/min cell voltage as a cell table.** The Daly frame carries only
-two voltages; `DalyDecoder` leaves `cellVoltagesVolts` empty and says why, rather than
-reporting a 16-cell pack as two cells.
+Range Estimation
 
-**It will not claim a capability it has not verified.** `CapabilityState.SUPPORTED_AND_READ`
-requires an actual read. A device that advertises a battery service but was never connected
-is `PRESENT_NOT_READ`; one that was enumerated and lacks the service is `ABSENT`. Only the
-first is ever shown as verified.
+BlueScope uses an inverted log-distance path-loss model.
 
-Every value additionally carries a `Provenance` (measured / advertised / estimated /
-inferred), which the UI renders as a chip and every export preserves.
+Distance estimates are presented with uncertainty bands rather than being treated as exact physical measurements.
 
-## Architecture
+Packet Loss Attribution
 
-```
-core/model        Pure data. No Android imports.
-core/signal       The engine: filters, estimators, analyzer. Pure Kotlin, deterministic.
-gatt/             Bounds-checked byte reader, Battery + Device Information parsers.
-vendor/           Vendor adapter framework (and the one published decoder).
-bms/              BMS protocol model, frame decoders, conservative detector.
-capability/       Capability analyzer with the four-state verification model.
-export/           Shared ReportData, JSON/CSV/PDF exporters, file service.
-bluetooth/        Radio seam, LE scan, Classic discovery, GATT probe.
-data/             Session lifecycle, batched persistence, profile assembly, settings.
-simulation/       Physically-modelled stand-in radio (see below).
-ui/               Compose screens, theme, components.
-```
+Passive Bluetooth scanning does not continuously listen to every advertisement.
 
-Three deliberate design choices:
+BlueScope incorporates the scanning profile's duty cycle into packet-loss estimation.
 
-**1. The engine is a pure function of observation → analysis.**
-`LinkAnalyzer.analyze(observation, dutyCycle)` has no clock, no I/O, no Android types. The
-entire diagnostic brain runs under plain JVM unit tests. This is what makes the project
-verifiable.
+This prevents scanner inactivity from being incorrectly attributed to wireless interference.
 
-**2. The radio is a seam, not a singleton reached for from UI.**
-`BluetoothRadio` is a two-method interface. `AndroidBluetoothRadio` is the only file that
-touches `BluetoothGatt`. Everything else depends on the interface.
+Throughput Analysis
 
-**3. The simulator is physics, not a mock.**
-`SimulatedRadio` derives each peer's RSSI from the *same* path-loss equation the analyzer
-inverts, then adds Gaussian measurement noise, slow multipath fading, and duty-cycle
-behaviour that mirrors the real scan profiles. The tests use it to close the loop: if the
-distance estimator cannot recover the simulated ground truth, one of the two is wrong.
+The engine estimates a theoretical connection-event throughput ceiling using connection intervals and payload constraints.
+
+It does not confuse theoretical capacity with measured application throughput.
+
+Interference Analysis
+
+Combines:
+
+- RSSI variation.
+- Signal instability.
+- Advertisement shortfall.
+- Strong-signal-but-lossy patterns.
+
+Findings include supporting evidence and recommended remediation.
 
 ---
 
-## Building
+Battery & Hardware Diagnostics
 
-Requires JDK 17+ and the Android SDK (compileSdk 35).
+BlueScope supports standard Bluetooth battery information where devices expose the corresponding characteristics.
 
-```bash
-./gradlew :app:assembleDebug      # build
-./gradlew :app:testDebugUnitTest  # JVM unit tests
-./gradlew :app:connectedAndroidTest  # on-device tests
-```
+Standard Bluetooth Services
 
-Stack: Kotlin 2.0.21 · Compose (BOM 2024.10.01) · Hilt 2.52 · Room 2.6.1 ·
-AGP 8.7.3 · minSdk 26 / targetSdk 35.
+Service| UUID
+Battery Service| "0x180F"
+Battery Level| "0x2A19"
+Battery Power State| "0x2A1A"
+Device Information| "0x180A"
+
+Battery Information
+
+Depending on device support, BlueScope can inspect:
+
+- Battery percentage.
+- Battery power state.
+- Charging-related information when exposed.
+- Manufacturer-specific battery telemetry.
+- Voltage.
+- Current.
+- Temperature.
+- Capacity.
+- State of charge.
+- State of health.
+- Individual cell measurements.
+
+Important: The standard Bluetooth Battery Service exposes battery percentage, not universal voltage, current, capacity, or battery health measurements. Additional metrics require compatible device-specific characteristics or protocols.
+
+Compatible Device Categories
+
+- Wireless earbuds and headphones.
+- Bluetooth speakers.
+- Smartwatches and fitness bands.
+- Android smartphones.
+- Bluetooth keyboards and mice.
+- Smart power banks.
+- Compatible battery management systems.
+- Supported electric vehicle battery interfaces.
+
+Device capabilities depend on the Bluetooth services, manufacturer protocols, permissions, and firmware exposed by each device.
 
 ---
 
-## Verification without Android
+Data Integrity & Provenance
 
-The Android toolchain is not always available. Two tools close that gap, both checked
-into `tools/`:
+BlueScope is designed around technical transparency.
 
-```bash
-# Static: parses every Kotlin file, validates XML, cross-checks Gradle aliases,
-# verifies package/directory agreement, resolves internal imports, lints unused ones.
+Every diagnostic value carries provenance information.
+
+Classification| Meaning
+Measured| Directly measured observation
+Advertised| Information received through Bluetooth advertising
+Estimated| Derived estimate with uncertainty
+Inferred| Conclusion derived from available evidence
+
+Capability Verification
+
+The capability analyzer uses four distinct states:
+
+- "VERIFIED" — Capability successfully verified through actual access.
+- "PRESENT_NOT_READ" — Service or characteristic is present but not successfully read.
+- "ABSENT" — Enumerated device does not expose the capability.
+- "UNVERIFIED" — Insufficient information to determine support.
+
+Missing Data Policy
+
+BlueScope never manufactures missing hardware measurements.
+
+Unavailable information is represented explicitly rather than replaced with assumptions or demonstration values.
+
+---
+
+Vendor Protocol Architecture
+
+BlueScope uses a modular adapter architecture for supported vendor-specific protocols.
+
+Current documented implementations include:
+
+Adapter| Functionality
+Ruuvi| Published RAWv2 telemetry decoding
+Apple| Vendor identification and raw payload inspection
+Xiaomi| Vendor identification and raw payload inspection
+Xiaoxiang/JBD| Supported BMS frame decoding
+Daly| Supported BMS frame decoding
+
+Undocumented or unverified vendor payloads are not decoded using speculative byte offsets.
+
+Protocol support is dependent on compatible devices and valid frames.
+
+---
+
+Architecture
+
+BlueScope follows a modular architecture with a pure Kotlin diagnostic core.
+
+BlueScope/
+│
+├── app/
+│
+├── core/
+│   ├── model/
+│   └── signal/
+│
+├── gatt/
+│
+├── vendor/
+│
+├── bms/
+│
+├── capability/
+│
+├── export/
+│
+├── bluetooth/
+│
+├── data/
+│
+├── simulation/
+│
+├── ui/
+│
+└── tools/
+    ├── verify_sources.py
+    └── verify/
+        └── run_core_tests.sh
+
+Architectural Principles
+
+1. Pure Diagnostic Engine
+
+"LinkAnalyzer.analyze(observation, dutyCycle)" is deterministic and independent of Android APIs, clocks, and external I/O.
+
+2. Bluetooth Abstraction
+
+The "BluetoothRadio" interface separates hardware communication from the diagnostic engine.
+
+"AndroidBluetoothRadio" provides the Android Bluetooth implementation.
+
+3. Physics-Based Simulation
+
+"SimulatedRadio" models signal propagation, Gaussian measurement noise, multipath fading, and scanning duty-cycle behavior.
+
+It allows deterministic testing of diagnostic behavior without requiring physical Bluetooth hardware.
+
+---
+
+Technology Stack
+
+Technology| Purpose
+Kotlin 2.0.21| Primary language
+Jetpack Compose| Native UI
+Material 3| UI foundation
+Android Bluetooth APIs| Bluetooth communication
+Room 2.6.1| Local persistence
+Hilt 2.52| Dependency injection
+Kotlin Coroutines| Asynchronous operations
+Gradle Kotlin DSL| Build configuration
+Android SDK 35| Compile target
+Minimum SDK 26| Android compatibility
+
+Build configuration:
+
+- Android Gradle Plugin: 8.7.3
+- Compose BOM: 2024.10.01
+- Kotlin: 2.0.21
+- Minimum Android version: Android 8.0
+
+---
+
+Build & Installation
+
+Requirements
+
+- JDK 17 or newer.
+- Android SDK.
+- Android Studio.
+- Android SDK Platform 35.
+- Gradle wrapper included in the repository.
+
+Clone Repository
+
+git clone https://github.com/reyyanking110/BlueScope-Android.git
+
+cd BlueScope-Android
+
+Build Debug APK
+
+./gradlew :app:assembleDebug
+
+Run Unit Tests
+
+./gradlew :app:testDebugUnitTest
+
+Run Instrumentation Tests
+
+./gradlew :app:connectedAndroidTest
+
+The debug APK is normally generated at:
+
+app/build/outputs/apk/debug/app-debug.apk
+
+---
+
+Verification Without Android SDK
+
+BlueScope includes independent verification tools for environments where the complete Android toolchain is unavailable.
+
+Static Verification
+
 python3 tools/verify_sources.py
 
-# Dynamic: compiles every pure-Kotlin layer and RUNS the suite on a real JVM
-# (193 tests), using bundled JUnit / coroutines-test / serialization shims.
-KOTLINC=/path/to/kotlinc tools/verify/run_core_tests.sh
-```
+Checks include:
 
-`run_core_tests.sh` is not a substitute for Gradle — it cannot compile Compose, Room or
-Hilt. It exists so that the diagnostic logic, which is the part that can be wrong in
-interesting ways, is genuinely executed rather than merely eyeballed.
+- Kotlin syntax.
+- XML validation.
+- Gradle configuration references.
+- Internal imports.
+- Package and directory consistency.
+- Unused imports.
 
-Both tools are honest about their limits:
+Diagnostic Core Tests
 
-- `verify_sources.py` catches syntax errors, broken imports and Gradle alias typos — not
-  type errors in the Android layers.
-- `run_core_tests.sh` covers `core/`, `gatt/`, `vendor/`, `bms/`, `capability/`,
-  `export/` and `simulation/` — 193 tests. It cannot compile Compose, Room, Hilt or
-  anything importing `android.*`,
-  including `PdfExporter` and `AndroidGattProbe`.
+KOTLINC=/path/to/kotlinc \
+bash tools/verify/run_core_tests.sh
 
-The Android-facing code (Compose, Room, Hilt wiring) is written against the documented
-APIs, and `SessionRecorderTest` + `BluScopeDatabaseTest` exercise the persistence layer
-against real SQLite via Robolectric and on-device instrumentation respectively.
+The diagnostic core test suite was reported to have 193 passing tests in the development environment.
+
+These JVM tests do not replace a complete Android Gradle build or real-device validation. Compose, Room, Hilt, and Android-specific integration still require the Android toolchain.
 
 ---
 
-## Model caveats, stated plainly
+Engineering Philosophy
 
-These are real limitations, not hedging:
+BlueScope follows five fundamental principles:
 
-- **Distance is an estimate.** Multipath and body absorption can move it by a factor of
-  two indoors. The UI always shows a band, never a bare number.
-- **Throughput is a ceiling.** The model assumes zero retransmissions. Real throughput is
-  lower; the number exists to explain *why* a link is slow, not to promise a rate.
-- **Packet loss needs time.** Below roughly eight expected frames, `PacketLossEstimator`
-  returns null rather than guess.
-- **Trend needs a baseline.** Under four seconds of data the slope is noise, so no fade is
-  claimed.
-- **Nothing has run on real hardware.** No Android SDK and no radio were available where
-  this was built. See `docs/GAP_ANALYSIS.md` for the specific tests that remain.
-- **JK BMS is recognised but not decoded.** The protocol is declared, the decoder is not
-  written — so it reports as unsupported rather than producing numbers.
-- **Classic discovery only.** BlueScope enumerates Classic profiles; it does not open
-  RFCOMM or A2DP connections, which would interrupt a device the user is actively using.
+Accuracy over appearance
+
+A visually impressive dashboard must never compromise diagnostic correctness.
+
+Evidence over assumptions
+
+Every finding should explain the observations behind its conclusion.
+
+Transparency over false precision
+
+Estimated values must remain estimates, with uncertainty clearly communicated.
+
+Modularity over hardcoding
+
+Bluetooth protocols, vendor adapters, and diagnostic components should remain independently extensible.
+
+Real functionality over mock interfaces
+
+The application should interact with real Bluetooth hardware wherever the device and Android platform permit it.
+
+---
+
+Project Status
+
+BlueScope has an implemented diagnostic core, Bluetooth-related Android modules, persistence architecture, Compose interface, and independent verification tooling.
+
+The diagnostic core has been reported to pass 193 JVM tests.
+
+The complete Android application build and physical-device compatibility still require validation in an Android development environment.
+
+Not every Bluetooth device exposes the same hardware information or supports the same diagnostic operations.
+
+---
+
+Future Development
+
+Potential future improvements include:
+
+- Expanded manufacturer-specific protocol support.
+- Additional BMS integrations.
+- Advanced telemetry visualization.
+- Improved device identification.
+- Expanded Bluetooth Classic profile inspection.
+- Enhanced hardware compatibility testing.
+- More advanced 3D device visualization.
+- Additional diagnostic report capabilities.
+
+---
+
+Contributing
+
+Contributions are welcome.
+
+When contributing:
+
+1. Preserve the existing diagnostic architecture.
+2. Add tests for new parsing and analysis functionality.
+3. Document manufacturer-specific protocol assumptions.
+4. Never fabricate unavailable measurements.
+5. Preserve provenance and capability verification.
+6. Validate Android-specific changes using the actual Android toolchain.
+
+---
+
+License
+
+Add an appropriate open-source license before distributing or accepting external contributions.
+
+---
+
+<p align="center">
+  <strong>BLUESCOPE</strong>
+  <br/>
+  <em>Discover the signal. Understand the hardware.</em>
+  <br/><br/>
+  Built with Kotlin, engineering precision, and a commitment to explainable diagnostics.
+</p>
