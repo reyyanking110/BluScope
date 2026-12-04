@@ -40,6 +40,13 @@ import dev.bluscope.diagnostics.ui.components.FindingCard
 import dev.bluscope.diagnostics.ui.components.MetricRow
 import dev.bluscope.diagnostics.ui.components.RssiSparkline
 import dev.bluscope.diagnostics.ui.components.StatusPill
+import androidx.compose.material3.OutlinedButton
+import dev.bluscope.diagnostics.export.ExportService
+import dev.bluscope.diagnostics.ui.components.BatteryCard
+import dev.bluscope.diagnostics.ui.components.CapabilityCard
+import dev.bluscope.diagnostics.ui.components.DeviceInformationCard
+import dev.bluscope.diagnostics.ui.components.SectionCard
+import dev.bluscope.diagnostics.ui.components.TelemetryCard
 import dev.bluscope.diagnostics.ui.theme.BluScopeColors
 import dev.bluscope.diagnostics.ui.theme.NumericStyle
 
@@ -51,6 +58,11 @@ fun PeerDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val exportTo: (ExportService.Format) -> Unit = { format ->
+        viewModel.export(format) { intent ->
+            runCatching { context.startActivity(intent) }
+        }
+    }
     val shareReport: () -> Unit = {
         viewModel.buildShareText()?.let { text ->
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -129,6 +141,21 @@ fun PeerDetailScreen(
             item {
                 MetricsCard(state)
             }
+            if (state.hasNoDeviceTelemetry) {
+                item { NoTelemetryNotice() }
+            }
+
+            item { BatteryCard(state.batteryInfo, state.casePercent, state.caseVendor) }
+            item { DeviceInformationCard(state.deviceInformation) }
+            if (state.capabilities.isNotEmpty()) {
+                item { CapabilityCard(state.capabilities) }
+            }
+            if (state.bms != null || state.bmsProtocolLabel != null) {
+                item { BmsCard(state) }
+            }
+            item { TelemetryCard(state.telemetry) }
+            item { ExportCard(state, onExport = onExport) }
+
             if (state.findings.isNotEmpty()) {
                 item {
                     Text(
@@ -143,6 +170,117 @@ fun PeerDetailScreen(
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+/**
+ * Battery-management summary. Numbers are shown only for a decoded protocol; a merely
+ * recognised protocol renders its explanation and no figures.
+ */
+@Composable
+private fun BmsCard(state: PeerDetailUiState) {
+    SectionCard("Battery management") {
+        state.bmsProtocolLabel?.let { protocol ->
+            MetricRow("Protocol", protocol)
+        }
+        state.bmsSupportLabel?.let { support ->
+            MetricRow("Decoder support", support)
+        }
+        val bms = state.bms
+        if (bms == null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "No BMS frame has been decoded for this device. BlueScope reports pack " +
+                    "data only when it can validate the frame; it does not estimate it.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@SectionCard
+        }
+        bms.packVoltageVolts?.let { MetricRow("Pack voltage", "%.2f V".format(it)) }
+        bms.packCurrentAmps?.let { MetricRow("Pack current", "%.2f A".format(it)) }
+        bms.stateOfChargePercent?.let { MetricRow("State of charge", "%.1f %%".format(it)) }
+        bms.designCapacityAh?.let { MetricRow("Design capacity", "%.2f Ah".format(it)) }
+        bms.cycleCount?.let { MetricRow("Cycle count", it.toString()) }
+        if (bms.cellVoltagesVolts.isNotEmpty()) {
+            MetricRow("Cells", bms.cellVoltagesVolts.size.toString())
+            bms.cellVoltagesVolts.forEachIndexed { index, volts ->
+                MetricRow("  Cell ${index + 1}", "%.3f V".format(volts))
+            }
+            bms.cellSpreadVolts?.let {
+                MetricRow("Cell spread", "%.3f V".format(it))
+            }
+        }
+        bms.temperaturesCelsius.forEachIndexed { index, celsius ->
+            MetricRow("Temperature ${index + 1}", "%.1f °C".format(celsius))
+        }
+        bms.decodeNotes.forEach { note ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                note,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Export row: JSON, CSV and PDF, each producing a share intent. */
+@Composable
+private fun ExportCard(state: PeerDetailUiState, onExport: (ExportService.Format) -> Unit) {
+    SectionCard("Export report") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ExportService.Format.entries.forEach { format ->
+                OutlinedButton(
+                    onClick = { onExport(format) },
+                    enabled = !state.exportInProgress,
+                ) {
+                    Text(format.label)
+                }
+            }
+        }
+        state.exportMessage?.let { message ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Every export repeats the measurement caveats and labels each value's provenance.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Shown when a peer has link data but no readable device telemetry. */
+@Composable
+private fun NoTelemetryNotice() {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                "No device telemetry available",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "This scan collected signal data only. Battery level, device information " +
+                    "and capabilities require a GATT connection, and are marked unverified " +
+                    "until then — BlueScope does not guess at them.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

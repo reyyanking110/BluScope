@@ -20,7 +20,14 @@ is a black box, and nothing is fabricated when data is missing.
 | Packet loss | Expected-vs-observed advertisement frames, **attributed correctly** |
 | Throughput ceiling | First-principles connection-event model (interval × payload) |
 | Interference | RSSI jitter plus the strong-signal-but-lossy signature |
-| GATT probing | Real `connectGatt`, MTU negotiation, service discovery, read-loop throughput |
+| GATT probing | Real `connectGatt`, MTU negotiation, service discovery, **per-characteristic reads** |
+| Battery diagnostics | Battery Service (0x180F/0x2A19) + Battery Power State (0x2A1A) |
+| Device information | Device Information Service (0x180A), including System ID and PnP ID |
+| Bluetooth Classic | BR/EDR discovery + SDP profile enumeration |
+| Capability analysis | Four-state model: verified / present-not-read / absent / unverified |
+| BMS diagnostics | Xiaoxiang/JBD and Daly frame decoders with strict validation |
+| Vendor telemetry | Adapter framework; Ruuvi RAWv2 fully decoded |
+| Exports | JSON (schema v1), CSV (RFC 4180), PDF (platform `PdfDocument`) |
 
 ### The detail that most tools get wrong
 
@@ -40,13 +47,51 @@ shows a range band and labels it as an estimate.
 
 ---
 
+## What BlueScope refuses to do
+
+This is the part that matters most, and it is enforced in code rather than promised in a
+readme.
+
+**It will not invent battery voltage, current, temperature or capacity.** The SIG Battery
+Service defines exactly one value — a uint8 percentage. Those other metrics are reported
+only when a vendor characteristic actually carries them. `BatteryParser.assemble()` has no
+way to synthesise them; the fields are simply null.
+
+**It will not decode undocumented vendor formats.** Apple and Xiaomi proximity-pairing
+payloads are not published. The community byte offsets floating around differ by product
+generation and firmware, so `AppleAdapter` and `XiaomiAdapter` identify the vendor, surface
+the raw payload for human comparison, and report `Confidence.IDENTIFIED_ONLY` — no number.
+The one adapter that does decode (`RuuviAdapter`) implements a format with a published
+specification.
+
+**It will not guess at a BMS protocol.** `BmsDetector` needs a frame that passes structural
+validation, or an explicit vendor name match. An unknown battery device returns
+`BmsProtocol.UNKNOWN` and no telemetry.
+
+**It will not present max/min cell voltage as a cell table.** The Daly frame carries only
+two voltages; `DalyDecoder` leaves `cellVoltagesVolts` empty and says why, rather than
+reporting a 16-cell pack as two cells.
+
+**It will not claim a capability it has not verified.** `CapabilityState.SUPPORTED_AND_READ`
+requires an actual read. A device that advertises a battery service but was never connected
+is `PRESENT_NOT_READ`; one that was enumerated and lacks the service is `ABSENT`. Only the
+first is ever shown as verified.
+
+Every value additionally carries a `Provenance` (measured / advertised / estimated /
+inferred), which the UI renders as a chip and every export preserves.
+
 ## Architecture
 
 ```
 core/model        Pure data. No Android imports.
 core/signal       The engine: filters, estimators, analyzer. Pure Kotlin, deterministic.
-bluetooth/        BluetoothRadio seam + real Android implementation.
-data/             Session lifecycle, batched persistence, settings.
+gatt/             Bounds-checked byte reader, Battery + Device Information parsers.
+vendor/           Vendor adapter framework (and the one published decoder).
+bms/              BMS protocol model, frame decoders, conservative detector.
+capability/       Capability analyzer with the four-state verification model.
+export/           Shared ReportData, JSON/CSV/PDF exporters, file service.
+bluetooth/        Radio seam, LE scan, Classic discovery, GATT probe.
+data/             Session lifecycle, batched persistence, profile assembly, settings.
 simulation/       Physically-modelled stand-in radio (see below).
 ui/               Compose screens, theme, components.
 ```
@@ -92,11 +137,11 @@ into `tools/`:
 
 ```bash
 # Static: parses every Kotlin file, validates XML, cross-checks Gradle aliases,
-# verifies package/directory agreement, and resolves internal imports across files.
+# verifies package/directory agreement, resolves internal imports, lints unused ones.
 python3 tools/verify_sources.py
 
-# Dynamic: compiles the engine + simulator and RUNS the test suite on a real JVM,
-# using a bundled JUnit shim (no Maven Central required).
+# Dynamic: compiles every pure-Kotlin layer and RUNS the suite on a real JVM
+# (193 tests), using bundled JUnit / coroutines-test / serialization shims.
 KOTLINC=/path/to/kotlinc tools/verify/run_core_tests.sh
 ```
 
@@ -108,7 +153,10 @@ Both tools are honest about their limits:
 
 - `verify_sources.py` catches syntax errors, broken imports and Gradle alias typos — not
   type errors in the Android layers.
-- `run_core_tests.sh` covers `core/` and `simulation/` only.
+- `run_core_tests.sh` covers `core/`, `gatt/`, `vendor/`, `bms/`, `capability/`,
+  `export/` and `simulation/` — 193 tests. It cannot compile Compose, Room, Hilt or
+  anything importing `android.*`,
+  including `PdfExporter` and `AndroidGattProbe`.
 
 The Android-facing code (Compose, Room, Hilt wiring) is written against the documented
 APIs, and `SessionRecorderTest` + `BluScopeDatabaseTest` exercise the persistence layer
@@ -128,3 +176,9 @@ These are real limitations, not hedging:
   returns null rather than guess.
 - **Trend needs a baseline.** Under four seconds of data the slope is noise, so no fade is
   claimed.
+- **Nothing has run on real hardware.** No Android SDK and no radio were available where
+  this was built. See `docs/GAP_ANALYSIS.md` for the specific tests that remain.
+- **JK BMS is recognised but not decoded.** The protocol is declared, the decoder is not
+  written — so it reports as unsupported rather than producing numbers.
+- **Classic discovery only.** BlueScope enumerates Classic profiles; it does not open
+  RFCOMM or A2DP connections, which would interrupt a device the user is actively using.
