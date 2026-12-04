@@ -50,6 +50,13 @@ done
 CORE_MAIN=(
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/core/model/"*.kt
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/core/signal/"*.kt
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/gatt/"*.kt
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/vendor/"*.kt
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/bms/"*.kt
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/capability/"*.kt
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/export/ReportData.kt"
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/export/JsonExporter.kt"
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/export/CsvExporter.kt"
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/bluetooth/BluetoothRadio.kt"
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/bluetooth/ManufacturerIds.kt"
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/simulation/SimulatedRadio.kt"
@@ -59,24 +66,35 @@ CORE_TESTS=(
     "$ROOT/app/src/test/java/dev/bluscope/diagnostics/core/signal/"*.kt
     "$ROOT/app/src/test/java/dev/bluscope/diagnostics/simulation/"*.kt
     "$ROOT/app/src/test/java/dev/bluscope/diagnostics/core/model/"*.kt
+    "$ROOT/app/src/test/java/dev/bluscope/diagnostics/gatt/"*.kt
+    "$ROOT/app/src/test/java/dev/bluscope/diagnostics/bms/"*.kt
+    "$ROOT/app/src/test/java/dev/bluscope/diagnostics/vendor/"*.kt
+    "$ROOT/app/src/test/java/dev/bluscope/diagnostics/capability/"*.kt
+    "$ROOT/app/src/test/java/dev/bluscope/diagnostics/export/"*.kt
 )
 
 SHIM=(
     "$ROOT/tools/verify/junitshim/org/junit/Assert.kt"
     "$ROOT/tools/verify/junitshim/org/junit/Test.kt"
     "$ROOT/tools/verify/junitshim/kotlinx/coroutines/test/RunTest.kt"
+    "$ROOT/tools/verify/junitshim/kotlinx/serialization/json/JsonShim.kt"
     "$ROOT/tools/verify/junitshim/Runner.kt"
 )
 
 echo "==> Compiling diagnostic engine"
 mkdir -p "$OUT/engine"
 "$KOTLINC" -no-stdlib -nowarn -cp "$STDLIB$EXTRA_CP" -d "$OUT/engine" \
-    "${CORE_MAIN[@]}" "$ROOT/tools/verify/junitshim/javax/inject/Shims.kt"
+    "${CORE_MAIN[@]}" \
+    "$ROOT/tools/verify/junitshim/javax/inject/Shims.kt" \
+    "$ROOT/tools/verify/junitshim/kotlinx/serialization/json/JsonShim.kt"
 
 echo "==> Compiling engine + tests + JUnit shim"
 mkdir -p "$OUT/tests"
-"$KOTLINC" -no-stdlib -nowarn -cp "$STDLIB$EXTRA_CP:$OUT/engine" -d "$OUT/tests" \
-    "${CORE_TESTS[@]}" "${SHIM[@]}"
+# One module: main sources are recompiled alongside the tests so `internal` declarations
+# are visible, mirroring how Gradle treats a unit-test source set.
+"$KOTLINC" -no-stdlib -nowarn -cp "$STDLIB$EXTRA_CP" -d "$OUT/tests" \
+    "${CORE_MAIN[@]}" "${CORE_TESTS[@]}" "${SHIM[@]}" \
+    "$ROOT/tools/verify/junitshim/javax/inject/Shims.kt"
 
 TEST_CLASSES=(
     dev.bluscope.diagnostics.core.signal.RssiFilterTest
@@ -88,8 +106,16 @@ TEST_CLASSES=(
     dev.bluscope.diagnostics.core.signal.LinkAnalyzerTest
     dev.bluscope.diagnostics.simulation.SimulatedRadioTest
     dev.bluscope.diagnostics.core.model.ReportFormatterTest
+    dev.bluscope.diagnostics.gatt.BatteryParserTest
+    dev.bluscope.diagnostics.gatt.DeviceInformationParserTest
+    dev.bluscope.diagnostics.bms.BmsDecoderTest
+    dev.bluscope.diagnostics.vendor.VendorAdapterTest
+    dev.bluscope.diagnostics.capability.CapabilityAnalyzerTest
+    dev.bluscope.diagnostics.export.JsonExporterTest
+    dev.bluscope.diagnostics.export.CsvExporterTest
+    dev.bluscope.diagnostics.export.ReportDataMapperTest
 )
 
-RUNTIME_CP="$STDLIB$EXTRA_CP:$OUT/engine:$OUT/tests"
+RUNTIME_CP="$STDLIB$EXTRA_CP:$OUT/tests"
 echo "==> Running tests"
 java -cp "$RUNTIME_CP" Runner "${TEST_CLASSES[@]}"
