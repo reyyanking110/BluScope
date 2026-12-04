@@ -57,6 +57,7 @@ class Report:
     gradle_errors: list[str] = field(default_factory=list)
     package_errors: list[str] = field(default_factory=list)
     resolved_imports_missing: list[tuple[Path, str]] = field(default_factory=list)
+    unused_imports: list[tuple[Path, str]] = field(default_factory=list)
     kotlin_files: int = 0
     lines: int = 0
     internal_imports_checked: int = 0
@@ -232,6 +233,32 @@ def check_imports(report: Report) -> None:
     report.internal_imports_checked = checked
 
 
+# Imports consumed by code generation rather than by name in the file body.
+IMPLICITLY_USED = {
+    "getValue",   # required by `by collectAsStateWithLifecycle()` delegates
+    "setValue",
+}
+
+
+def check_unused_imports(report: Report) -> None:
+    """
+    Reports imports whose simple name never appears in the file body.
+
+    This is a lint, not a hard error: an import can be present for a delegated property
+    operator or a type only used in a signature the regex misses. Noise is kept low by
+    allowing the known delegate operators above.
+    """
+    for path in kotlin_files():
+        text = path.read_text()
+        body = "\n".join(line for line in text.splitlines() if not line.startswith("import "))
+        for imp in re.findall(r"^import\s+([\w.*]+)", text, re.M):
+            name = imp.split(".")[-1]
+            if name in ("*",) or name in IMPLICITLY_USED:
+                continue
+            if not re.search(r"\b" + re.escape(name) + r"\b", body):
+                report.unused_imports.append((path, imp))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", action="store_true")
@@ -243,6 +270,7 @@ def main() -> int:
     check_gradle(report)
     check_package_paths(report)
     check_imports(report)
+    check_unused_imports(report)
 
     if args.json:
         print(json.dumps({
@@ -254,6 +282,7 @@ def main() -> int:
             "package_errors": report.package_errors,
             "internal_imports_checked": report.internal_imports_checked,
             "missing_internal_imports": [[str(p), i] for p, i in report.resolved_imports_missing],
+            "unused_imports": [[str(p), i] for p, i in report.unused_imports],
         }, indent=2))
     else:
         print(f"Kotlin files parsed : {report.kotlin_files}")
@@ -279,6 +308,10 @@ def main() -> int:
         dump(
             f"Internal imports ({report.internal_imports_checked} resolved)",
             [(p.relative_to(ROOT), i) for p, i in report.resolved_imports_missing],
+        )
+        dump(
+            "Unused imports (lint)",
+            [(p.relative_to(ROOT), i) for p, i in report.unused_imports],
         )
 
     return 0 if report.ok else 1

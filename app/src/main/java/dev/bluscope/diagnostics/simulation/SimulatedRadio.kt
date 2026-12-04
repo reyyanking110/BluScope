@@ -13,7 +13,6 @@ import dev.bluscope.diagnostics.bluetooth.RadioState
 import dev.bluscope.diagnostics.bluetooth.ScanMode
 import dev.bluscope.diagnostics.bluetooth.ScanObservation
 import dev.bluscope.diagnostics.bluetooth.ScanProgress
-import dev.bluscope.diagnostics.bluetooth.expectedDutyCycle
 import dev.bluscope.diagnostics.core.model.PeerKey
 import dev.bluscope.diagnostics.core.model.Transport
 import kotlin.math.PI

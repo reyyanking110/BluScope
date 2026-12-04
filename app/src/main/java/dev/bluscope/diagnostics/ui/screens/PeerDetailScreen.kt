@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.bluscope.diagnostics.core.model.LinkQuality
-import dev.bluscope.diagnostics.core.model.Severity
 import dev.bluscope.diagnostics.ui.components.FindingCard
 import dev.bluscope.diagnostics.ui.components.MetricRow
 import dev.bluscope.diagnostics.ui.components.RssiSparkline

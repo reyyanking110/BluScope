@@ -109,20 +109,20 @@ fun FindingCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.padding(top = 8.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = finding.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.padding(top = 4.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = finding.detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             finding.remediation?.let { remediation ->
-                Spacer(Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     // Colour bar marking remediation text; height matches the label block.
                     Box(
@@ -141,7 +141,7 @@ fun FindingCard(
                 }
             }
             if (finding.evidence.isNotEmpty()) {
-                Spacer(Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Evidence",
                     style = MaterialTheme.typography.labelSmall,

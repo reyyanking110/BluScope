@@ -7,7 +7,6 @@ import dev.bluscope.diagnostics.core.model.LinkMetrics
 import dev.bluscope.diagnostics.core.model.LinkQuality
 import dev.bluscope.diagnostics.core.model.Severity
 import dev.bluscope.diagnostics.core.model.Transport
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
