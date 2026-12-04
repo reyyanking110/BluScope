@@ -58,6 +58,8 @@ CORE_MAIN=(
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/export/JsonExporter.kt"
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/export/CsvExporter.kt"
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/bluetooth/BluetoothRadio.kt"
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/bluetooth/GattCollector.kt"
+    "$ROOT/app/src/main/java/dev/bluscope/diagnostics/data/DeviceProfileAssembler.kt"
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/bluetooth/ManufacturerIds.kt"
     "$ROOT/app/src/main/java/dev/bluscope/diagnostics/simulation/SimulatedRadio.kt"
 )
@@ -71,6 +73,7 @@ CORE_TESTS=(
     "$ROOT/app/src/test/java/dev/bluscope/diagnostics/vendor/"*.kt
     "$ROOT/app/src/test/java/dev/bluscope/diagnostics/capability/"*.kt
     "$ROOT/app/src/test/java/dev/bluscope/diagnostics/export/"*.kt
+    "$ROOT/app/src/test/java/dev/bluscope/diagnostics/data/DeviceProfileAssemblerTest.kt"
 )
 
 SHIM=(
@@ -114,6 +117,7 @@ TEST_CLASSES=(
     dev.bluscope.diagnostics.export.JsonExporterTest
     dev.bluscope.diagnostics.export.CsvExporterTest
     dev.bluscope.diagnostics.export.ReportDataMapperTest
+    dev.bluscope.diagnostics.data.DeviceProfileAssemblerTest
 )
 
 RUNTIME_CP="$STDLIB$EXTRA_CP:$OUT/tests"
