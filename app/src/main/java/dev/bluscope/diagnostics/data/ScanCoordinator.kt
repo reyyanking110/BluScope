@@ -5,7 +5,6 @@ import dev.bluscope.diagnostics.bluetooth.ScanMode
 import dev.bluscope.diagnostics.bluetooth.ScanObservation
 import dev.bluscope.diagnostics.bluetooth.expectedDutyCycle
 import dev.bluscope.diagnostics.core.model.PeerKey
-import dev.bluscope.diagnostics.core.model.Transport
 import dev.bluscope.diagnostics.di.ApplicationScope
 import dev.bluscope.diagnostics.simulation.SimulatedRadio
 import javax.inject.Inject
@@ -150,15 +149,13 @@ class ScanCoordinator @Inject constructor(
         }
     }
 
-    /** Visible for tests: how many peers are buffered but not yet written. */
-    internal fun bufferedPeerCount(): Int = synchronized(buffer) { buffer.size }
+    /** Diagnostics hook: peers observed but not yet written to the database. */
+    fun bufferedPeerCount(): Int = synchronized(buffer) { buffer.size }
 
-    /** Seeds the buffer directly — the simulation mode uses this instead of a radio. */
-    internal fun injectForTest(observation: ScanObservation) {
+    /** Feeds a single observation outside a radio — used by instrumentation tests. */
+    fun injectObservation(observation: ScanObservation) {
         accumulate(observation)
     }
-
-    internal fun transportOf(batch: PeerBatch): Transport = batch.transport
 }
 
 sealed interface ScanStatus {

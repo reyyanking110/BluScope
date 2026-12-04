@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -44,18 +45,18 @@ class ScanViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _latest = MutableStateFlow<ScanObservation?>(null)
-    private var sessionId: Long? = null
 
     /** Peers for the active session; re-subscribes whenever the session changes. */
     private val peersFlow = coordinator.status.flatMapLatest { status ->
         when (status) {
-            is ScanStatus.Running -> {
-                sessionId = status.sessionId
-                coordinator.observePeers(status.sessionId)
-            }
+            is ScanStatus.Running -> coordinator.observePeers(status.sessionId)
             else -> flowOf(emptyList())
         }
     }
+
+    /** Throttled "latest frame" signal; combining it keeps the header live without
+     *  rebuilding the whole list on every advertisement. */
+    private val latestTicker = _latest.sample(LATEST_FRAME_TICK_MILLIS)
 
     val uiState: StateFlow<ScanUiState> = combine(
         radio.state,
@@ -63,13 +64,16 @@ class ScanViewModel @Inject constructor(
         peersFlow,
         settings.simulationMode,
         settings.scanModeName,
-    ) { radioState, status, peers, simulation, modeName ->
+        latestTicker,
+    ) { radioState, status, peers, simulation, modeName, latest ->
+        // Six flows: the typed array overload is used, so these are positional and typed
+        // by the compiler — no casts needed.
         ScanUiState(
             radioState = radioState,
             status = status,
             peers = peers,
             scanMode = runCatching { ScanMode.valueOf(modeName) }.getOrDefault(ScanMode.BALANCED),
-            latestObservation = _latest.value,
+            latestObservation = latest,
             simulation = simulation,
         )
     }.stateIn(
@@ -104,5 +108,10 @@ class ScanViewModel @Inject constructor(
     override fun onCleared() {
         coordinator.stop()
         super.onCleared()
+    }
+
+    private companion object {
+        /** 250 ms is fast enough to feel live and slow enough not to thrash the UI. */
+        const val LATEST_FRAME_TICK_MILLIS = 250L
     }
 }

@@ -64,7 +64,6 @@ SHIM=(
     "$ROOT/tools/verify/junitshim/org/junit/Assert.kt"
     "$ROOT/tools/verify/junitshim/org/junit/Test.kt"
     "$ROOT/tools/verify/junitshim/kotlinx/coroutines/test/RunTest.kt"
-    "$ROOT/tools/verify/junitshim/kotlinx/coroutines/test/internal/ShimTestDispatcher.kt"
     "$ROOT/tools/verify/junitshim/Runner.kt"
 )
 

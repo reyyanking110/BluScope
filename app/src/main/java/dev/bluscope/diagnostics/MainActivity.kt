@@ -1,7 +1,5 @@
 package dev.bluscope.diagnostics
 
-import android.Manifest
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import dagger.hilt.android.AndroidEntryPoint
+import dev.bluscope.diagnostics.bluetooth.BluetoothPermissions
 import dev.bluscope.diagnostics.ui.BluScopeNavHost
 import dev.bluscope.diagnostics.ui.theme.BluScopeTheme
 
@@ -39,16 +38,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Scanning needs BLUETOOTH_SCAN on API 31+ (with neverForLocation only if we do not
-     * derive location from beacons — we do not, so we omit it), and fine location below
-     * that because the platform gated LE scanning behind it.
+     * Asks for whatever [BluetoothPermissions] says this API level needs, but only when
+     * something is actually missing — re-prompting on every launch is hostile.
      */
     private fun requestScanPermissions() {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-        } else {
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        val missing = BluetoothPermissions.missing(this)
+        if (missing.isNotEmpty()) {
+            permissionLauncher.launch(missing.toTypedArray())
         }
-        permissionLauncher.launch(permissions)
     }
 }
