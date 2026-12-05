@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
 import dev.bluscope.diagnostics.gatt.GattUuids
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -36,7 +37,7 @@ import kotlin.coroutines.resume
  */
 @Singleton
 class AndroidGattProbe @Inject constructor(
-    private val context: Context,
+    @ApplicationContext private val context: Context,
 ) : GattProbe {
 
     private val manager: BluetoothManager? =
@@ -62,7 +63,9 @@ class AndroidGattProbe @Inject constructor(
             val readValues = mutableMapOf<Int, ByteArray>()
             val failures = mutableMapOf<Int, String>()
             var mtu: Int? = null
-            var interval: Double? = null
+            // Connection interval is not exposed by the public BluetoothGattCallback API, so
+            // it stays null and any throughput figure built on it reports as unavailable.
+            val interval: Double? = null
 
             // Values arrive asynchronously, so the reader loop below is driven by a
             // callback that resolves one pending read at a time.
@@ -90,16 +93,6 @@ class AndroidGattProbe @Inject constructor(
 
                 override fun onMtuChanged(g: BluetoothGatt, newMtu: Int, status: Int) {
                     if (status == BluetoothGatt.GATT_SUCCESS) mtu = newMtu
-                }
-
-                override fun onConnectionUpdated(
-                    g: BluetoothGatt,
-                    intervalRaw: Int,
-                    latency: Int,
-                    timeout: Int,
-                    status: Int,
-                ) {
-                    if (status == BluetoothGatt.GATT_SUCCESS) interval = intervalRaw * 1.25
                 }
 
                 // API 33+ signature.

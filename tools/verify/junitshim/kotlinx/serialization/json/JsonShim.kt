@@ -46,10 +46,16 @@ public class JsonPrimitive(private val raw: String, public val isString: Boolean
     }
 }
 
-public class JsonObject(public val entries: Map<String, JsonElement>) : JsonElement() {
-    public operator fun get(key: String): JsonElement? = entries[key]
+/**
+ * Real kotlinx `JsonObject` implements `Map<String, JsonElement>`, and its `entries` is the
+ * map's entry set rather than the backing map. Mirroring both matters: call sites legitimately
+ * use `mapValues`/`forEach` directly on a `JsonObject`. The backing map is [content].
+ */
+public class JsonObject(
+    public val content: Map<String, JsonElement>,
+) : JsonElement(), Map<String, JsonElement> by content {
     override fun toString(): String =
-        entries.entries.joinToString(",", "{", "}") { (k, v) -> "${JsonPrimitive(k)}$v" }
+        content.entries.joinToString(",", "{", "}") { (k, v) -> "${JsonPrimitive(k)}$v" }
 }
 
 public class JsonArray(public val elements: List<JsonElement>) : JsonElement() {
@@ -143,9 +149,9 @@ public class Json private constructor(private val configuration: JsonConfigurati
             }
         }
         is JsonObject -> {
-            if (element.entries.isEmpty()) "{}" else {
+            if (element.content.isEmpty()) "{}" else {
                 val pad = indent.repeat(depth + 1)
-                element.entries.entries.joinToString(",\n", "{\n", "\n${indent.repeat(depth)}}") { (k, v) ->
+                element.content.entries.joinToString(",\n", "{\n", "\n${indent.repeat(depth)}}") { (k, v) ->
                     pad + JsonPrimitive(k) + ": " + pretty(v, depth + 1)
                 }
             }

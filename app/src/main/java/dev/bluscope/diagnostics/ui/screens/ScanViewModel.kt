@@ -9,6 +9,7 @@ import dev.bluscope.diagnostics.bluetooth.ScanMode
 import dev.bluscope.diagnostics.bluetooth.ScanObservation
 import dev.bluscope.diagnostics.data.ScanCoordinator
 import dev.bluscope.diagnostics.data.ScanStatus
+import dev.bluscope.diagnostics.data.SessionRecorder
 import dev.bluscope.diagnostics.data.SettingsRepository
 import dev.bluscope.diagnostics.data.db.PeerSummary
 import javax.inject.Inject
@@ -40,6 +41,8 @@ data class ScanUiState(
 class ScanViewModel @Inject constructor(
     private val radio: BluetoothRadio,
     private val coordinator: ScanCoordinator,
+    // Peers are queried from the repository; the coordinator owns scanning, not storage.
+    private val recorder: SessionRecorder,
     private val settings: SettingsRepository,
 ) : ViewModel() {
 
@@ -48,7 +51,7 @@ class ScanViewModel @Inject constructor(
     /** Peers for the active session; re-subscribes whenever the session changes. */
     private val peersFlow = coordinator.status.flatMapLatest { status ->
         when (status) {
-            is ScanStatus.Running -> coordinator.observePeers(status.sessionId)
+            is ScanStatus.Running -> recorder.observePeers(status.sessionId)
             else -> flowOf(emptyList())
         }
     }

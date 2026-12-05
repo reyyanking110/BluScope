@@ -21,6 +21,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import dev.bluscope.diagnostics.core.model.PeerKey
 import dev.bluscope.diagnostics.core.model.Transport
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -41,9 +42,10 @@ import kotlinx.coroutines.launch
  *
  * Notes on realism, because these are the places mocks usually cheat:
  *  - Scan callbacks arrive on a binder thread and are marshalled into the flow's context.
- *  - [BluetoothGatt] callbacks also arrive off the main thread; MTU and connection
- *    interval are only known after [BluetoothGattCallback.onConnectionUpdated] or the
- *    first successful MTU exchange, so they are reported as null until then.
+ *  - [BluetoothGatt] callbacks also arrive off the main thread. The MTU is known once the
+ *    MTU exchange completes; the connection interval is *not* exposed by the public SDK
+ *    (the hidden `onConnectionUpdated` callback is absent from `BluetoothGattCallback`),
+ *    so it is always reported as null rather than approximated.
  *  - Android 13+ requires [BluetoothGatt#writeCharacteristic] with an explicit write
  *    type, and returns [BluetoothStatusCodes]; older APIs return a boolean. Both paths
  *    are handled where the API level demands it.
@@ -51,7 +53,7 @@ import kotlinx.coroutines.launch
  */
 @Singleton
 class AndroidBluetoothRadio @Inject constructor(
-    private val context: Context,
+    @ApplicationContext private val context: Context,
 ) : BluetoothRadio {
 
     /**
@@ -199,12 +201,15 @@ class AndroidBluetoothRadio @Inject constructor(
         }
 
         var gatt: BluetoothGatt? = null
-        var currentInterval: Double? = null
+        // The negotiated connection interval is not exposed by the public SDK. There is no
+        // `onConnectionUpdated` in the platform BluetoothGattCallback (it is a hidden/system
+        // callback), so the interval stays unknown rather than being guessed.
+        val currentInterval: Double? = null
 
         val callback = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    // Interval is not known until onConnectionUpdated fires; report null until then.
+                    // Connection interval is unavailable from the public SDK; see the note above.
                     trySend(ConnectionEvent.Connected(currentInterval, System.currentTimeMillis()))
                     g.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
@@ -246,20 +251,6 @@ class AndroidBluetoothRadio @Inject constructor(
             override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     trySend(ConnectionEvent.MtuChanged(mtu, System.currentTimeMillis()))
-                }
-            }
-
-            override fun onConnectionUpdated(
-                g: BluetoothGatt,
-                interval: Int,
-                latency: Int,
-                timeout: Int,
-                status: Int,
-            ) {
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    // `interval` is in 1.25 ms units per the HCI spec.
-                    currentInterval = interval * 1.25
-                    trySend(ConnectionEvent.Connected(currentInterval, System.currentTimeMillis()))
                 }
             }
         }

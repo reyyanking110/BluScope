@@ -120,10 +120,20 @@ distance estimator cannot recover the simulated ground truth, one of the two is 
 Requires JDK 17+ and the Android SDK (compileSdk 35).
 
 ```bash
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # once, never committed
 ./gradlew :app:assembleDebug      # build
 ./gradlew :app:testDebugUnitTest  # JVM unit tests
 ./gradlew :app:connectedAndroidTest  # on-device tests
 ```
+
+The debug APK lands at `app/build/outputs/apk/debug/app-debug.apk` with the package id
+`dev.bluscope.diagnostics.debug`.
+
+> **No APK has been produced from this repository's development environment.** Gradle,
+> Maven Central and Google Maven are all firewalled there, so `assembleDebug` fails at the
+> Gradle wrapper download. See [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md) for the exact
+> failure, the five compile errors and two Dagger wiring errors that were found and fixed by
+> typechecking against a real `android.jar`, and the Android Studio troubleshooting list.
 
 Stack: Kotlin 2.0.21 · Compose (BOM 2024.10.01) · Hilt 2.52 · Room 2.6.1 ·
 AGP 8.7.3 · minSdk 26 / targetSdk 35.
@@ -143,6 +153,11 @@ python3 tools/verify_sources.py
 # Dynamic: compiles every pure-Kotlin layer and RUNS the suite on a real JVM
 # (193 tests), using bundled JUnit / coroutines-test / serialization shims.
 KOTLINC=/path/to/kotlinc tools/verify/run_core_tests.sh
+
+# Typecheck: compiles the Android-facing layers (bluetooth, data, di, export,
+# simulation, ViewModels) against a real API-35 android.jar.
+ANDROID_JAR=$ANDROID_HOME/platforms/android-35/android.jar \
+    KOTLINC=/path/to/kotlinc tools/verify/typecheck_android.sh
 ```
 
 `run_core_tests.sh` is not a substitute for Gradle — it cannot compile Compose, Room or
@@ -155,8 +170,12 @@ Both tools are honest about their limits:
   type errors in the Android layers.
 - `run_core_tests.sh` covers `core/`, `gatt/`, `vendor/`, `bms/`, `capability/`,
   `export/` and `simulation/` — 193 tests. It cannot compile Compose, Room, Hilt or
-  anything importing `android.*`,
-  including `PdfExporter` and `AndroidGattProbe`.
+  anything importing `android.*`, including `PdfExporter` and `AndroidGattProbe`.
+- `typecheck_android.sh` covers the rest of the non-Compose Android code against a real
+  `android.jar`, using narrow stand-ins for AndroidX/Dagger. It catches wrong overrides and
+  missing bindings, but it is still not a Gradle build.
+- **Compose UI code is only syntax- and import-checked.** A wrong modifier or parameter name
+  in `ui/` will only surface in a real build.
 
 The Android-facing code (Compose, Room, Hilt wiring) is written against the documented
 APIs, and `SessionRecorderTest` + `BluScopeDatabaseTest` exercise the persistence layer
