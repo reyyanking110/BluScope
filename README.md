@@ -293,9 +293,9 @@ It allows deterministic testing of diagnostic behavior without requiring physica
 ### Clone Repository
 
 ```bash
-git clone https://github.com/reyyanking110/BlueScope-Android.git
+git clone https://github.com/reyyanking110/BluScope.git
 
-cd BlueScope-Android
+cd BluScope
 ```
 
 ### Build Debug APK
@@ -321,6 +321,14 @@ cd BlueScope-Android
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
+
+The debug variant installs as `dev.bluscope.diagnostics.debug`.
+
+> **No APK has been produced from this repository's own development environment.** Gradle,
+> Maven Central and Google Maven are unreachable there, so `assembleDebug` stops at the
+> Gradle wrapper download. See [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md) for the exact
+> failure, the Android Studio troubleshooting list, the seven compile/Dagger defects found
+> by typechecking against a real `android.jar`, and what remains unverified.
 
 ---
 
@@ -435,7 +443,7 @@ Add an appropriate open-source license before distributing or accepting external
 </p>
 
 <p align="center">
-  <a href="https://github.com/reyyanking110/BlueScope-Android">
+  <a href="https://github.com/reyyanking110/BluScope">
     EXPLORE THE REPOSITORY
   </a>
 </p>

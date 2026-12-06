@@ -56,7 +56,7 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
-    radio: BluetoothRadio,
+    private val radio: BluetoothRadio,
 ) : ViewModel() {
 
     private val radioSummary = radio.description().let { d ->

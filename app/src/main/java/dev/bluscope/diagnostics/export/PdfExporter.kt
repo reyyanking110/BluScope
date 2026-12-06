@@ -23,7 +23,7 @@ import java.util.Locale
  */
 class PdfExporter {
 
-    private companion object {
+    private object Layout {
         const val PAGE_WIDTH = 595 // A4 at 72 dpi
         const val PAGE_HEIGHT = 842
         const val MARGIN = 40f
@@ -60,46 +60,46 @@ class PdfExporter {
     ) {
         private val body = Paint().apply {
             isAntiAlias = true
-            textSize = BODY_SIZE
+            textSize = Layout.BODY_SIZE
             color = 0xFF111827.toInt()
         }
         private val bold = Paint().apply {
             isAntiAlias = true
-            textSize = BODY_SIZE
+            textSize = Layout.BODY_SIZE
             color = 0xFF111827.toInt()
             isFakeBoldText = true
         }
         private val muted = Paint().apply {
             isAntiAlias = true
-            textSize = BODY_SIZE
+            textSize = Layout.BODY_SIZE
             color = 0xFF4B5563.toInt()
         }
         private val title = Paint().apply {
             isAntiAlias = true
-            textSize = TITLE_SIZE
+            textSize = Layout.TITLE_SIZE
             color = 0xFF1D4ED8.toInt()
             isFakeBoldText = true
         }
         private val heading = Paint().apply {
             isAntiAlias = true
-            textSize = HEADING_SIZE
+            textSize = Layout.HEADING_SIZE
             color = 0xFF111827.toInt()
             isFakeBoldText = true
         }
         private val footer = Paint().apply {
             isAntiAlias = true
-            textSize = FOOTER_SIZE
+            textSize = Layout.FOOTER_SIZE
             color = 0xFF6B7280.toInt()
         }
         private val critical = Paint().apply {
             isAntiAlias = true
-            textSize = BODY_SIZE
+            textSize = Layout.BODY_SIZE
             color = 0xFFB91C1C.toInt()
             isFakeBoldText = true
         }
         private val warning = Paint().apply {
             isAntiAlias = true
-            textSize = BODY_SIZE
+            textSize = Layout.BODY_SIZE
             color = 0xFFB45309.toInt()
             isFakeBoldText = true
         }
@@ -127,19 +127,19 @@ class PdfExporter {
         private fun newPage() {
             finishPage()
             pageNumber++
-            val info = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create()
+            val info = PdfDocument.PageInfo.Builder(Layout.PAGE_WIDTH, Layout.PAGE_HEIGHT, pageNumber).create()
             page = document.startPage(info)
-            y = MARGIN
+            y = Layout.MARGIN
 
             // Running header on every page after the first keeps printed sheets identifiable.
             if (pageNumber > 1) {
                 page!!.canvas.drawText(
                     "BlueScope — ${data.deviceName ?: data.address}",
-                    MARGIN,
+                    Layout.MARGIN,
                     y,
                     muted,
                 )
-                y += LINE_HEIGHT
+                y += Layout.LINE_HEIGHT
             }
         }
 
@@ -147,8 +147,8 @@ class PdfExporter {
             val current = page ?: return
             current.canvas.drawText(
                 "Page $pageNumber",
-                MARGIN,
-                PAGE_HEIGHT - MARGIN / 2,
+                Layout.MARGIN,
+                Layout.PAGE_HEIGHT - Layout.MARGIN / 2,
                 footer,
             )
             document.finishPage(current)
@@ -157,13 +157,13 @@ class PdfExporter {
 
         /** Ensures [height] fits before drawing; returns after possibly starting a page. */
         private fun reserve(height: Float) {
-            if (y + height > PAGE_HEIGHT - MARGIN) newPage()
+            if (y + height > Layout.PAGE_HEIGHT - Layout.MARGIN) newPage()
         }
 
         private fun line(text: String, paint: Paint = body, indent: Float = 0f) {
-            reserve(LINE_HEIGHT)
-            page!!.canvas.drawText(text, MARGIN + indent, y, paint)
-            y += LINE_HEIGHT
+            reserve(Layout.LINE_HEIGHT)
+            page!!.canvas.drawText(text, Layout.MARGIN + indent, y, paint)
+            y += Layout.LINE_HEIGHT
         }
 
         /** Wraps at [width] characters, which is adequate for the body font and A4 width. */
@@ -171,13 +171,13 @@ class PdfExporter {
             wrap(text, width).forEach { line(it, paint, indent) }
         }
 
-        private fun gap(amount: Float = LINE_HEIGHT / 2) {
+        private fun gap(amount: Float = Layout.LINE_HEIGHT / 2) {
             y += amount
         }
 
         private fun sectionHeading(text: String) {
-            reserve(LINE_HEIGHT * 2)
-            gap(LINE_HEIGHT / 2)
+            reserve(Layout.LINE_HEIGHT * 2)
+            gap(Layout.LINE_HEIGHT / 2)
             line(text, heading)
         }
 
@@ -361,7 +361,7 @@ class PdfExporter {
         }
     }
 
-    companion object Access {
+    companion object {
         const val FILE_EXTENSION = "pdf"
         const val MIME_TYPE = "application/pdf"
     }

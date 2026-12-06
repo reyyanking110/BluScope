@@ -2,4 +2,10 @@
 <full-backup-content>
     <include domain="database" path="bluscope.db" />
     <exclude domain="sharedpref" path="." />
+    <!--
+      Reports in files/exports/ contain device addresses, serial numbers and firmware
+      versions. They are shared deliberately through the FileProvider; they must not be
+      swept into a cloud backup by default.
+    -->
+    <exclude domain="file" path="exports/" />
 </full-backup-content>
