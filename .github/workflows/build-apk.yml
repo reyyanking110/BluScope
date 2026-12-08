@@ -1,0 +1,75 @@
+name: Build debug APK
+
+# Builds the real APK on a standard GitHub-hosted runner, which has the parts the
+# development sandbox cannot reach: a JDK, the Gradle distribution, Maven Central,
+# Google Maven and the Android SDK.
+#
+# The APK is uploaded as a build artifact so it can be downloaded and installed, and
+# its SHA-256 is printed so a downloaded file can be verified.
+
+on:
+  push:
+    branches: [ main, 'arena/**' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assemble-debug:
+    name: assembleDebug
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install platform and build-tools
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Verify APK exists and report details
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::assembleDebug reported success but $APK does not exist"
+            find app/build/outputs -type f || true
+            exit 1
+          fi
+          echo "APK: $APK"
+          ls -l "$APK"
+          echo "size_bytes=$(stat -c%s "$APK")" >> "$GITHUB_OUTPUT" 2>/dev/null || true
+          echo "sha256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT" 2>/dev/null || true
+          echo "----- sha256 -----"
+          sha256sum "$APK"
+          echo "----- bundle contents (api level) -----"
+          unzip -l "$APK" | head -20
+          "${ANDROID_SDK_ROOT}/build-tools/35.0.0/aapt2" dump badging "$APK" | head -20 || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bluscope-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
