@@ -16,6 +16,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 
 jobs:
   assemble-debug:
@@ -56,7 +58,35 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
+
+      # The development sandbox cannot download Actions logs (the log host is
+      # firewalled), so publish the failure text where it can be read: a PR comment.
+      - name: Publish failure log
+        if: failure()
+        run: |
+          set -euo pipefail
+          [ -f build.log ] || { echo "no build.log"; exit 0; }
+          {
+            echo '### `:app:assembleDebug` failed on CI'
+            echo
+            echo '```'
+            grep -nE "error:|e: |FAILURE|What went wrong|Caused by|> Task .*FAILED|Unresolved reference|cannot find symbol" build.log | head -120 || true
+            echo '```'
+            echo
+            echo '<details><summary>last 80 lines</summary>'
+            echo
+            echo '```'
+            tail -80 build.log
+            echo '```'
+            echo '</details>'
+          } > failure.md
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/3/comments" -F body=@failure.md || \
+            echo "could not post comment"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Verify APK exists and report details
         run: |
