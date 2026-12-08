@@ -40,7 +40,7 @@ fun RssiSparkline(
             if (count < 2) return@Canvas
 
             fun yFor(rssi: Int): Float {
-                val clamped = rssi.coerceIn(AXIS_MIN, AXIS_MAX).toFloat()
+                val clamped = rssi.toFloat().coerceIn(AXIS_MIN, AXIS_MAX)
                 val fraction = (clamped - AXIS_MIN) / (AXIS_MAX - AXIS_MIN)
                 return size.height - fraction * size.height
             }

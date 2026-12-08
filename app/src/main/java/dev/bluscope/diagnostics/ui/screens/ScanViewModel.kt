@@ -16,6 +16,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -60,20 +61,34 @@ class ScanViewModel @Inject constructor(
      *  rebuilding the whole list on every advertisement. */
     private val latestTicker = _latest.sample(LATEST_FRAME_TICK_MILLIS)
 
-    val uiState: StateFlow<ScanUiState> = combine(
+    /**
+     * kotlinx.coroutines provides typed `combine` overloads for 2..5 flows only; at six the
+     * compiler falls back to the vararg overload, whose `transform` receives an
+     * `Array<T>` and cannot be destructured. So the first three flows are combined into a
+     * tuple and the remaining three with a second typed call.
+     */
+    private data class HeaderSnapshot(
+        val radioState: RadioState,
+        val status: ScanStatus,
+        val peers: List<PeerSummary>,
+    )
+
+    private val headerFlow: Flow<HeaderSnapshot> = combine(
         radio.state,
         coordinator.status,
         peersFlow,
+    ) { radioState, status, peers -> HeaderSnapshot(radioState, status, peers) }
+
+    val uiState: StateFlow<ScanUiState> = combine(
+        headerFlow,
         settings.simulationMode,
         settings.scanModeName,
         latestTicker,
-    ) { radioState, status, peers, simulation, modeName, latest ->
-        // Six flows: the typed array overload is used, so these are positional and typed
-        // by the compiler — no casts needed.
+    ) { header, simulation, modeName, latest ->
         ScanUiState(
-            radioState = radioState,
-            status = status,
-            peers = peers,
+            radioState = header.radioState,
+            status = header.status,
+            peers = header.peers,
             scanMode = runCatching { ScanMode.valueOf(modeName) }.getOrDefault(ScanMode.BALANCED),
             latestObservation = latest,
             simulation = simulation,

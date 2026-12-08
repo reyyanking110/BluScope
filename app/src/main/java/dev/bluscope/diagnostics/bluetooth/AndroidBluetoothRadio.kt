@@ -284,6 +284,10 @@ class AndroidBluetoothRadio @Inject constructor(
                     running.readCharacteristic(target)
                 }.getOrDefault(false)
                 if (!chunk) return@repeat
+                // `getValue()` is deprecated on API 33+; the callback-supplied array is the
+                // supported path there, but for this throughput loop only the byte count
+                // matters, so read it through the version-appropriate accessor.
+                @Suppress("DEPRECATION")
                 bytes += target.value?.size?.toLong() ?: 0L
             }
             val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1L)

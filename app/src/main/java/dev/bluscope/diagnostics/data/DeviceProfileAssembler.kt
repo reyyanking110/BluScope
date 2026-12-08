@@ -28,7 +28,10 @@ class DeviceProfileAssembler @Inject constructor(
     private val batteryParser: BatteryParser,
     private val deviceInformationParser: DeviceInformationParser,
     private val capabilityAnalyzer: CapabilityAnalyzer,
-    private val vendorAdapters: Set<VendorAdapter>,
+    // @JvmSuppressWildcards is required: without it Kotlin emits
+    // `Set<? extends VendorAdapter>` in the generic signature, which is a *different* Dagger
+    // key from the declared `Set<VendorAdapter>` multibinding, so the injection fails.
+    private val vendorAdapters: Set<@JvmSuppressWildcards VendorAdapter>,
 ) {
 
     data class Output(

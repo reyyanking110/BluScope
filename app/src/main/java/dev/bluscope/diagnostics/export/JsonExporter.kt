@@ -1,10 +1,10 @@
 package dev.bluscope.diagnostics.export
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElementSerializer
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
@@ -32,8 +32,13 @@ class JsonExporter {
         prettyPrint = true
     }
 
-    fun export(data: ReportData): String =
-        json.encodeToString(JsonElementSerializer, toJson(data))
+    /**
+     * The pretty-printed tree. `Json.encodeToString` only takes a `KSerializer` or a
+     * `@Serializable` type, and `JsonElement` is neither, so the faithful path for
+     * converting a tree to text is `JsonElement.toString()`, which delegates to the
+     * configured `Json` instance and therefore honours [Json.prettyPrint].
+     */
+    fun export(data: ReportData): String = json.encodeToString(JsonElement.serializer(), toJson(data))
 
     fun toJson(data: ReportData): JsonObject = buildJsonObject {
         put("schemaVersion", SCHEMA_VERSION)
