@@ -136,6 +136,15 @@ jobs:
             "$BT/apksigner" verify --print-certs "$APK" 2>&1 || true
             echo '```'
             echo
+            echo '## App classes present in the dex (proves features shipped, not stubs)'
+            echo '```'
+            echo "total class descriptors: $("$BT/dexdump" -f "$APK" 2>/dev/null | grep -c 'Class descriptor' || true)"
+            for c in BatteryParser DeviceInformationParser CapabilityAnalyzer XiaoxiangDecoder DalyDecoder BmsDetector RuuviAdapter AppleAdapter JsonExporter CsvExporter PdfExporter ExportService AndroidGattProbe AndroidBluetoothRadio ClassicDiscovery DeviceProfileAssembler ScanCoordinator SessionRecorder; do
+              n=$("$BT/dexdump" -f "$APK" 2>/dev/null | grep -c "Ldev/bluscope/diagnostics/.*$c;" || true)
+              echo "$c: $n"
+            done
+            echo '```'
+            echo
             echo '## Contents (first 40 entries)'
             echo '```'
             unzip -l "$APK" | head -45
