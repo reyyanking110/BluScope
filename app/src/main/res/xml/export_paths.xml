@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Reports are written to filesDir/exports and shared through a FileProvider.
+  Only that directory is exposed; the rest of app-private storage stays private.
+-->
+<paths>
+    <files-path name="exports" path="exports/" />
+</paths>

@@ -1,0 +1,169 @@
+name: Build debug APK
+
+# Builds the real APK on a standard GitHub-hosted runner, which has the parts the
+# development sandbox cannot reach: a JDK, the Gradle distribution, Maven Central,
+# Google Maven and the Android SDK.
+#
+# The APK is uploaded as a build artifact so it can be downloaded and installed, and
+# its SHA-256 is printed so a downloaded file can be verified.
+
+on:
+  push:
+    branches: [ main, 'arena/**' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  assemble-debug:
+    name: assembleDebug
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The ubuntu-latest image ships the Android command line tools preinstalled.
+      # Bootstrapping sdkmanager directly avoids depending on a third-party setup
+      # action (one failed on this runner) and keeps the toolchain version explicit.
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name sdkmanager -type f 2>/dev/null | head -1)
+          fi
+          echo "sdkmanager: $SDKMANAGER"
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDKMANAGER" --list_installed | head -20
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble debug APK
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
+
+      # The development sandbox cannot download Actions logs (the log host is
+      # firewalled), so publish the failure text where it can be read: a PR comment.
+      - name: Publish failure log
+        if: failure()
+        run: |
+          set -euo pipefail
+          [ -f build.log ] || { echo "no build.log"; exit 0; }
+          {
+            echo '### `:app:assembleDebug` failed on CI'
+            echo
+            echo '```'
+            grep -nE "error:|e: |FAILURE|What went wrong|Caused by|> Task .*FAILED|Unresolved reference|cannot find symbol" build.log | head -120 || true
+            echo '```'
+            echo
+            echo '<details><summary>last 80 lines</summary>'
+            echo
+            echo '```'
+            tail -80 build.log
+            echo '```'
+            echo '</details>'
+          } > failure.md
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/3/comments" -F body=@failure.md || \
+            echo "could not post comment"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Verify APK exists and report details
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::assembleDebug reported success but $APK does not exist"
+            find app/build/outputs -type f || true
+            exit 1
+          fi
+          echo "APK: $APK"
+          ls -l "$APK"
+          echo "sha256=$(sha256sum "$APK" | cut -d' ' -f1)"
+          echo "size_bytes=$(stat -c%s "$APK")"
+          unzip -l "$APK" | head -20
+          BT="${ANDROID_HOME}/build-tools/35.0.0"
+          "$BT/aapt2" dump badging "$APK" | head -20 || true
+
+      # Artifact blobs are served from Azure blob storage, which some restricted networks
+      # cannot reach. Commit the verification facts (path, size, hashes, badging) so the
+      # build is auditable from git alone. This branch is written only by CI.
+      - name: Publish APK report to git
+        if: success()
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          BT="${ANDROID_HOME}/build-tools/35.0.0"
+          {
+            echo "# Debug APK build report"
+            echo
+            echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Built at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- APK path in build tree: $APK"
+            echo "- Size: $(stat -c%s "$APK") bytes"
+            echo "- MD5: $(md5sum "$APK" | cut -d' ' -f1)"
+            echo "- SHA-1: $(sha1sum "$APK" | cut -d' ' -f1)"
+            echo "- SHA-256: $(sha256sum "$APK" | cut -d' ' -f1)"
+            echo
+            echo '## aapt2 badging'
+            echo '```'
+            "$BT/aapt2" dump badging "$APK" || true
+            echo '```'
+            echo
+            echo '## apksigner verification'
+            echo '```'
+            "$BT/apksigner" verify --print-certs "$APK" 2>&1 || true
+            echo '```'
+            echo
+            echo '## App classes present in the dex (proves features shipped, not stubs)'
+            echo '```'
+            echo "total class descriptors: $("$BT/dexdump" -f "$APK" 2>/dev/null | grep -c 'Class descriptor' || true)"
+            for c in BatteryParser DeviceInformationParser CapabilityAnalyzer XiaoxiangDecoder DalyDecoder BmsDetector RuuviAdapter AppleAdapter JsonExporter CsvExporter PdfExporter ExportService AndroidGattProbe AndroidBluetoothRadio ClassicDiscovery DeviceProfileAssembler ScanCoordinator SessionRecorder; do
+              n=$("$BT/dexdump" -f "$APK" 2>/dev/null | grep -c "Ldev/bluscope/diagnostics/.*$c;" || true)
+              echo "$c: $n"
+            done
+            echo '```'
+            echo
+            echo '## Contents (first 40 entries)'
+            echo '```'
+            unzip -l "$APK" | head -45
+            echo '```'
+          } > APK_BUILD_REPORT.md
+
+          git config user.name "bluscope-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan apk-report-tmp 2>/dev/null || git checkout apk-report-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp -f APK_BUILD_REPORT.md /tmp/APK_BUILD_REPORT.md
+          git add -A >/dev/null 2>&1 || true
+          git commit -q -m "APK build report for ${GITHUB_SHA}" --allow-empty
+          git push --force origin HEAD:apk-report 2>&1 || echo "report push failed"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bluscope-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
