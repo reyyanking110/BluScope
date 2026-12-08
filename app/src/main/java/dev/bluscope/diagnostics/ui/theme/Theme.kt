@@ -57,8 +57,8 @@ object BluScopeColors {
 private val DarkScheme = darkColorScheme(
     primary = Color(0xFF8AB4FF),
     onPrimary = DeepNav(),
-    primaryContainer = SignalBlueDark,
-    onPrimaryContainer = Color.WHITE,
+    primaryContainer = BluScopeColors.SignalBlueDark,
+    onPrimaryContainer = Color.White,
     secondary = Color(0xFF9DB8E8),
     background = BluScopeColors.DeepNavy,
     onBackground = Color(0xFFE6EBF5),
@@ -71,13 +71,13 @@ private val DarkScheme = darkColorScheme(
 
 private val LightScheme = lightColorScheme(
     primary = BluScopeColors.SignalBlue,
-    onPrimary = Color.WHITE,
+    onPrimary = Color.White,
     primaryContainer = Color(0xFFDCE7FF),
     onPrimaryContainer = Color(0xFF0A2A66),
     secondary = Color(0xFF44567A),
     background = Color(0xFFF7F9FD),
     onBackground = Color(0xFF101828),
-    surface = Color.WHITE,
+    surface = Color.White,
     onSurface = Color(0xFF101828),
     surfaceVariant = BluScopeColors.Mist,
     onSurfaceVariant = Color(0xFF44506A),

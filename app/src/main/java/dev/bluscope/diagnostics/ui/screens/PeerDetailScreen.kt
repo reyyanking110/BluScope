@@ -154,7 +154,7 @@ fun PeerDetailScreen(
                 item { BmsCard(state) }
             }
             item { TelemetryCard(state.telemetry) }
-            item { ExportCard(state, onExport = onExport) }
+            item { ExportCard(state, onExport = exportTo) }
 
             if (state.findings.isNotEmpty()) {
                 item {

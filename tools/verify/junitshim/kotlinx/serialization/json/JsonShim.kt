@@ -11,7 +11,9 @@ package kotlinx.serialization.json
  * Fidelity matters only in ways the tests assert on: null emission, number formatting
  * equivalent to the real library, and correct string escaping.
  */
-public sealed class JsonElement
+public sealed class JsonElement {
+    public companion object
+}
 
 public object JsonNull : JsonElement() {
     override fun toString(): String = "null"
@@ -113,8 +115,16 @@ public val JsonElement.jsonObject: JsonObject
     get() = this as? JsonObject
         ?: throw IllegalArgumentException("Expected an object but was ${this::class.simpleName}")
 
-/** Serializer placeholder matching the real `JsonElementSerializer` entry point. */
-public object JsonElementSerializer
+/**
+ * Serializer placeholder for a `JsonElement`. The real library exposes this only as the
+ * internal `JsonElementSerializer` object plus the public `JsonElement.serializer()`
+ * companion extension, so mirror that shape: call sites must use `.serializer()`.
+ */
+public class JsonElementSerializer
+
+/** Mirrors the real `JsonElement.Companion.serializer()` entry point. */
+public val JsonElement.Companion.serializer: JsonElementSerializer
+    get() = JsonElementSerializer()
 
 /** Configuration object matching the real library's `Json { }` builder shape. */
 public class JsonConfiguration {
