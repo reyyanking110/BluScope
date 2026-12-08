@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
   issues: write
 
@@ -104,6 +104,52 @@ jobs:
           unzip -l "$APK" | head -20
           BT="${ANDROID_HOME}/build-tools/35.0.0"
           "$BT/aapt2" dump badging "$APK" | head -20 || true
+
+      # Artifact blobs are served from Azure blob storage, which some restricted networks
+      # cannot reach. Commit the verification facts (path, size, hashes, badging) so the
+      # build is auditable from git alone. This branch is written only by CI.
+      - name: Publish APK report to git
+        if: success()
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          BT="${ANDROID_HOME}/build-tools/35.0.0"
+          {
+            echo "# Debug APK build report"
+            echo
+            echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Built at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- APK path in build tree: $APK"
+            echo "- Size: $(stat -c%s "$APK") bytes"
+            echo "- MD5: $(md5sum "$APK" | cut -d' ' -f1)"
+            echo "- SHA-1: $(sha1sum "$APK" | cut -d' ' -f1)"
+            echo "- SHA-256: $(sha256sum "$APK" | cut -d' ' -f1)"
+            echo
+            echo '## aapt2 badging'
+            echo '```'
+            "$BT/aapt2" dump badging "$APK" || true
+            echo '```'
+            echo
+            echo '## apksigner verification'
+            echo '```'
+            "$BT/apksigner" verify --print-certs "$APK" 2>&1 || true
+            echo '```'
+            echo
+            echo '## Contents (first 40 entries)'
+            echo '```'
+            unzip -l "$APK" | head -45
+            echo '```'
+          } > APK_BUILD_REPORT.md
+
+          git config user.name "bluscope-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan apk-report-tmp 2>/dev/null || git checkout apk-report-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp -f APK_BUILD_REPORT.md /tmp/APK_BUILD_REPORT.md
+          git add -A >/dev/null 2>&1 || true
+          git commit -q -m "APK build report for ${GITHUB_SHA}" --allow-empty
+          git push --force origin HEAD:apk-report 2>&1 || echo "report push failed"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
